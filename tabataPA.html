@@ -1,0 +1,562 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>TABATA SIMPLE</title>
+<style>
+:root {
+  --bg:#101827;--panel:#1c293b;--panel2:#26364b;
+  --text:#f1f5f9;--muted:#9aabc0;
+  --blue:#3985f6;--green:#16b878;--red:#ed5b5b;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,Arial,sans-serif}
+header{padding:18px 22px;background:#0b1220;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{margin:0;font-size:23px}
+main{max-width:1000px;margin:auto;padding:20px}
+button,input,select{font:inherit;border-radius:9px;padding:11px}
+button{border:0;background:var(--blue);color:white;cursor:pointer;font-weight:650}
+button.secondary{background:var(--panel2)}
+button.danger{background:#a8323c}
+button.success{background:#13865a}
+input,select{background:#101827;color:white;border:1px solid #40516a;width:100%;min-width:0}
+.card{background:var(--panel);border-radius:14px;padding:18px;margin-bottom:16px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.row>*{flex:1}
+h2{font-size:19px;margin:0 0 15px}
+h3{margin:0 0 8px;font-size:16px}
+.muted{color:var(--muted);font-size:13px}
+.workout{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px;background:var(--panel2);border-radius:10px;margin-top:10px}
+.workout-info{min-width:0;flex:1}
+.workout-info strong{display:block;overflow-wrap:anywhere}
+.actions{display:flex;gap:6px;flex-wrap:wrap}
+.actions button{padding:9px 11px}
+.interval{display:grid;grid-template-columns:minmax(85px,1fr) 85px 38px 38px 38px;gap:8px;align-items:center;background:var(--panel2);padding:12px;border-radius:10px;margin:10px 0}
+.interval-description{grid-column:1/-1}
+.move-up,.move-down{padding:7px;font-size:18px}
+.delete{background:#a8323c;padding:8px}
+.type{font-weight:bold;font-size:13px}
+.type.work{color:#ff7777}
+.type.rest{color:#58dca6}
+.timer{text-align:center;padding:30px 12px;background:#0b1220;border-radius:16px;border:2px solid #34445c}
+.timer.work{border-color:var(--red)}
+.timer.rest{border-color:var(--green)}
+.timer-label{font-size:20px;letter-spacing:2px;font-weight:bold;overflow-wrap:anywhere}
+.timer-description{font-size:17px;color:#cbd5e1;margin-top:8px;min-height:24px}
+.timer-number{font-size:clamp(65px,17vw,115px);font-weight:800;font-variant-numeric:tabular-nums;line-height:1.3}
+.progress{height:9px;background:#34445c;border-radius:10px;overflow:hidden;margin:18px 0 8px}
+.progress>div{height:100%;width:0;background:var(--blue);transition:width .1s linear}
+.hidden{display:none!important}
+.phase-current{outline:2px solid var(--blue)}
+.phase-done{opacity:.4}
+footer{text-align:center;color:var(--muted);padding:20px;font-size:12px}
+@media(max-width:550px){
+main{padding:12px}header{padding:14px}
+.interval{grid-template-columns:minmax(75px,1fr) 65px 34px 34px 34px;gap:5px;padding:9px}
+.interval input,.interval select{padding:8px;font-size:13px}
+.workout{align-items:flex-start;flex-direction:column}
+.actions{width:100%}.actions button{flex:1}
+.timer{padding:22px 8px}
+}
+</style>
+</head>
+<body>
+<header>
+<h1>⏱ TABATA SIMPLE</h1>
+<span class="muted">Chronomètre d'entraînement autonome</span>
+</header>
+<main>
+<section id="library">
+<div class="card">
+<h2>Mes workouts</h2>
+<div class="row">
+<button onclick="newWorkout()">＋ Nouveau workout</button>
+<button class="secondary" onclick="importJSON()">Importer JSON</button>
+<button class="secondary" onclick="exportAll()">Exporter tout</button>
+</div>
+<input type="file" id="fileInput" accept=".json,application/json" hidden onchange="handleImport(event)">
+<div id="workoutList"></div>
+</div>
+</section>
+
+<section id="editor" class="hidden">
+<div class="card">
+<h2 id="editorTitle">Éditer le workout</h2>
+<label class="muted">Nom du workout</label>
+<input id="workoutName" placeholder="Ex : Entraînement du matin">
+<div style="margin-top:22px">
+<h3>Enchaînement des phases</h3>
+<p class="muted">Ajoute des phases et déplace-les avec les flèches.</p>
+<div id="intervalList"></div>
+<div class="row" style="margin-top:15px">
+<button onclick="addInterval('work',30)">＋ Travail</button>
+<button class="success" onclick="addInterval('rest',15)">＋ Repos</button>
+</div>
+</div>
+<div class="row" style="margin-top:22px">
+<button onclick="saveWorkout()">Enregistrer</button>
+<button class="secondary" onclick="showLibrary()">Annuler</button>
+</div>
+</div>
+</section>
+
+<section id="player" class="hidden">
+<div class="card">
+<div class="row">
+<h2 id="playerName">Workout</h2>
+<button class="secondary" onclick="showLibrary()">← Retour</button>
+</div>
+<div class="timer" id="timer">
+<div class="timer-label" id="phaseLabel">PRÊT</div>
+<div class="timer-description" id="phaseDescription"></div>
+<div id="nextExercise" style="
+  margin-top:18px;
+  font-size:17px;
+  color:#fbbf24;
+  font-weight:bold;
+"></div>
+<div class="timer-number" id="timeDisplay">00:00</div>
+<div id="phaseNumber" class="muted">Travail 0 / 0</div>
+
+<div style="margin-top:12px;color:#60a5fa;font-size:16px">
+  TEMPS TOTAL RESTANT
+  <div id="totalRemaining" style="font-size:25px;font-weight:bold">
+    00:00
+  </div>
+</div>
+</div>
+<div class="progress"><div id="progressBar"></div></div>
+<div class="row" style="margin-top:18px">
+<button class="success" id="startBtn" onclick="toggleTimer()">▶ Démarrer</button>
+<button class="secondary" onclick="resetTimer()">↺ Réinitialiser</button>
+<button class="secondary" onclick="previousPhase()">⏮ Précédent</button>
+<button class="secondary" onclick="nextPhase()">⏭ Suivant</button>
+</div>
+
+<p class="muted" style="text-align:center;margin-top:15px">Les phases s'enchaînent automatiquement.</p>
+</div>
+<div class="card">
+<h3>Déroulement du workout</h3>
+<div id="playerSequence"></div>
+</div>
+</section>
+</main>
+<footer>TABATA SIMPLE – Fonctionne hors connexion</footer>
+
+<script>
+const STORAGE="tabata_simple_workouts_v2";
+let workouts=[];
+let editingId=null;
+let currentWorkout=null;
+let phaseIndex=0;
+let remaining=0;
+let running=false;
+let interval=null;
+let endTime=0;
+let audioContext=null;
+
+function loadData(){
+try{workouts=JSON.parse(localStorage.getItem(STORAGE))||[];if(!Array.isArray(workouts))workouts=[]}
+catch(e){workouts=[]}
+}
+function saveData(){localStorage.setItem(STORAGE,JSON.stringify(workouts))}
+function makeId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function escapeHTML(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function formatTime(s){s=Math.max(0,Math.ceil(s));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+
+function showSection(id){
+['library','editor','player'].forEach(x=>document.getElementById(x).classList.toggle('hidden',x!==id))
+}
+function showLibrary(){stopTimer();showSection('library');renderLibrary()}
+
+function renderLibrary() {
+  const list = document.getElementById('workoutList');
+
+  if (!workouts.length) {
+    list.innerHTML =
+      '<p class="muted">Aucun workout. Crée ton premier entraînement !</p>';
+    return;
+  }
+
+  list.innerHTML = workouts.map(w => {
+
+    const total = w.intervals.reduce(
+      (a, b) => a + b.seconds, 0
+    );
+
+    return `
+      <div class="workout">
+
+        <div class="workout-info">
+          <strong>${escapeHTML(w.name)}</strong>
+          <span class="muted">
+            ${w.intervals.length} phases · Durée : ${formatDuration(total)}
+          </span>
+        </div>
+
+        <div class="actions">
+          <button onclick="playWorkout('${w.id}')">▶</button>
+          <button class="secondary" onclick="editWorkout('${w.id}')">✎</button>
+          <button class="secondary" onclick="exportOne('${w.id}')">JSON</button>
+          <button class="danger" onclick="deleteWorkout('${w.id}')">✕</button>
+        </div>
+
+      </div>
+    `;
+
+  }).join('');
+}
+
+function deleteWorkout(id){
+if(!confirm('Supprimer ce workout ?'))return;
+workouts=workouts.filter(w=>w.id!==id);saveData();renderLibrary();
+}
+
+function newWorkout(){
+editingId=null;
+document.getElementById('editorTitle').textContent='Nouveau workout';
+document.getElementById('workoutName').value='';
+document.getElementById('intervalList').innerHTML='';
+addInterval('work',30);addInterval('rest',15);showSection('editor');
+}
+function editWorkout(id){
+const w=workouts.find(x=>x.id===id);if(!w)return;
+editingId=id;
+document.getElementById('editorTitle').textContent='Modifier le workout';
+document.getElementById('workoutName').value=w.name;
+document.getElementById('intervalList').innerHTML='';
+w.intervals.forEach(p=>addInterval(p.type,p.seconds,p.description||''));
+showSection('editor');
+}
+
+function addInterval(type='work',seconds=30,description=''){
+const container=document.getElementById('intervalList');
+const div=document.createElement('div');div.className='interval';
+div.innerHTML=`
+<select class="interval-type" aria-label="Type de phase">
+<option value="work" ${type==='work'?'selected':''}>TRAVAIL</option>
+<option value="rest" ${type==='rest'?'selected':''}>REPOS</option>
+</select>
+<input class="interval-seconds" type="number" min="1" max="86400" value="${seconds}" aria-label="Durée en secondes">
+<button type="button" class="secondary move-up" title="Monter">↑</button>
+<button type="button" class="secondary move-down" title="Descendre">↓</button>
+<button type="button" class="delete" title="Supprimer">✕</button>
+<input class="interval-description" type="text" placeholder="Description de l'exercice" value="${escapeHTML(description)}">`;
+div.querySelector('.move-up').onclick=()=>{
+const previous=div.previousElementSibling;
+if(previous)container.insertBefore(div,previous);
+};
+div.querySelector('.move-down').onclick=()=>{
+const next=div.nextElementSibling;
+if(next)container.insertBefore(next,div);
+};
+div.querySelector('.delete').onclick=()=>div.remove();
+container.appendChild(div);
+}
+
+function saveWorkout(){
+const name=document.getElementById('workoutName').value.trim();
+const rows=[...document.querySelectorAll('#intervalList .interval')];
+if(!name){alert('Donne un nom au workout.');return}
+if(!rows.length){alert('Ajoute au moins une phase.');return}
+const intervals=[];
+for(const row of rows){
+const type=row.querySelector('.interval-type').value;
+const seconds=Number(row.querySelector('.interval-seconds').value);
+const description=row.querySelector('.interval-description').value.trim();
+if(!Number.isInteger(seconds)||seconds<1||seconds>86400){alert('Chaque durée doit être un entier entre 1 et 86400 secondes.');return}
+intervals.push({type,seconds,description});
+}
+if(editingId){
+const w=workouts.find(x=>x.id===editingId);
+if(!w)return;
+w.name=name;w.intervals=intervals;
+}else{
+workouts.push({id:makeId(),name,intervals});
+}
+saveData();showLibrary();
+}
+
+function exportOne(id){
+const w=workouts.find(x=>x.id===id);
+if(w)downloadJSON({version:2,workouts:[w]},w.name);
+}
+function exportAll(){
+if(!workouts.length){alert('Aucun workout à exporter.');return}
+downloadJSON({version:2,workouts},'mes_workouts');
+}
+function downloadJSON(data,name){
+const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+const url=URL.createObjectURL(blob);
+const a=document.createElement('a');
+a.href=url;a.download=name.replace(/[^a-z0-9_-]/gi,'_')+'.json';
+document.body.appendChild(a);a.click();a.remove();
+setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function importJSON(){document.getElementById('fileInput').click()}
+function handleImport(event){
+const file=event.target.files[0];if(!file)return;
+const reader=new FileReader();
+reader.onload=()=>{
+try{
+const data=JSON.parse(reader.result);
+const incoming=Array.isArray(data)?data:data.workouts;
+if(!Array.isArray(incoming)||!incoming.length)throw Error('Format JSON invalide.');
+const validated=incoming.map(w=>{
+if(!w||typeof w.name!=='string'||!Array.isArray(w.intervals)||!w.intervals.length)throw Error('Structure du workout invalide.');
+const intervals=w.intervals.map(p=>{
+if(!['work','rest'].includes(p.type)||!Number.isInteger(p.seconds)||p.seconds<1||p.seconds>86400)throw Error('Une phase contient des données invalides.');
+return {type:p.type,seconds:p.seconds,description:typeof p.description==='string'?p.description:''};
+});
+return {id:makeId(),name:w.name.trim()||'Workout importé',intervals};
+});
+if(!confirm(`Importer ${validated.length} workout(s) ?`))return;
+workouts.push(...validated);saveData();renderLibrary();alert('Importation terminée !');
+}catch(e){alert('Erreur d’importation : '+e.message)}
+finally{event.target.value=''}
+};
+reader.readAsText(file);
+}
+
+function playWorkout(id){
+const w=workouts.find(x=>x.id===id);if(!w)return;
+stopTimer();
+currentWorkout=JSON.parse(JSON.stringify(w));
+phaseIndex=0;remaining=w.intervals[0].seconds;
+document.getElementById('playerName').textContent=w.name;
+renderPlayerSequence();showSection('player');updateTimer();
+}
+function renderPlayerSequence(){
+document.getElementById('playerSequence').innerHTML=currentWorkout.intervals.map((p,i)=>`
+<div class="workout" id="sequence-${i}">
+<div class="workout-info">
+<span class="type ${p.type}">${p.type==='work'?'TRAVAIL':'REPOS'}</span>
+<strong>${escapeHTML(p.description||(p.type==='work'?'Exercice':'Repos'))}</strong>
+</div>
+<strong>${p.seconds} s</strong><span class="muted">Phase ${i+1}</span>
+</div>`).join('');
+}
+
+function toggleTimer(){
+if(!currentWorkout)return;
+if(running){pauseTimer();return}
+if(remaining<=0){phaseIndex=0;remaining=currentWorkout.intervals[0].seconds}
+running=true;endTime=Date.now()+remaining*1000;
+document.getElementById('startBtn').textContent='⏸ Pause';
+interval=setInterval(tick,100);tick();
+}
+function pauseTimer(){
+if(!running)return;
+remaining=Math.max(0,(endTime-Date.now())/1000);
+stopTimer();updateTimer();
+}
+function stopTimer(){
+running=false;clearInterval(interval);interval=null;
+const btn=document.getElementById('startBtn');
+if(btn)btn.textContent='▶ Démarrer';
+}
+function tick(){
+if(!running)return;
+remaining=Math.max(0,(endTime-Date.now())/1000);
+if(remaining<=0){
+if(phaseIndex+1<currentWorkout.intervals.length){
+phaseIndex++;remaining=currentWorkout.intervals[phaseIndex].seconds;
+endTime=Date.now()+remaining*1000;beep();
+}else{
+stopTimer();remaining=0;beep();updateTimer();
+document.getElementById('phaseLabel').textContent='TERMINÉ !';
+document.getElementById('phaseDescription').textContent='Bravo ! Entraînement terminé.';
+document.getElementById('startBtn').textContent='✓ Terminé';
+return;
+}
+}
+updateTimer();
+}
+
+function previousPhase(){
+
+  if(!currentWorkout)return;
+
+  // Impossible de revenir avant la première phase
+  if(phaseIndex<=0)return;
+
+  // Vérifie si le chronomètre était en marche
+  const wasRunning=running;
+
+  // Arrête temporairement le chronomètre
+  stopTimer();
+
+  // Revient à la phase précédente
+  phaseIndex--;
+
+  // Recharge la durée complète de cette phase
+  remaining=currentWorkout.intervals[phaseIndex].seconds;
+
+  // Actualise l'affichage
+  updateTimer();
+
+  // Relance automatiquement si le chrono était actif
+  if(wasRunning)toggleTimer();
+}
+
+
+function nextPhase(){
+if(!currentWorkout)return;
+if(phaseIndex+1>=currentWorkout.intervals.length){
+stopTimer();remaining=0;updateTimer();
+document.getElementById('phaseLabel').textContent='TERMINÉ !';
+document.getElementById('phaseDescription').textContent='Entraînement terminé.';
+return;
+}
+const wasRunning=running;stopTimer();phaseIndex++;
+remaining=currentWorkout.intervals[phaseIndex].seconds;updateTimer();
+if(wasRunning)toggleTimer();
+}
+function resetTimer(){
+if(!currentWorkout)return;
+stopTimer();phaseIndex=0;remaining=currentWorkout.intervals[0].seconds;updateTimer();
+}
+
+
+function updateTimer() {
+  if (!currentWorkout) return;
+
+  const intervals = currentWorkout.intervals;
+  const p = intervals[phaseIndex];
+
+  // Nombre total de phases TRAVAIL
+  const totalWork = intervals.filter(
+    phase => phase.type === 'work'
+  ).length;
+
+  // Numéro de la phase TRAVAIL actuelle
+  const currentWork = intervals
+    .slice(0, phaseIndex + 1)
+    .filter(phase => phase.type === 'work').length;
+
+  // Temps total restant : phase actuelle + toutes les suivantes
+  const totalRemainingSeconds =
+    Math.ceil(remaining) +
+    intervals
+      .slice(phaseIndex + 1)
+      .reduce((total, phase) => total + phase.seconds, 0);
+
+  document.getElementById('phaseLabel').textContent =
+    p.type === 'work' ? 'TRAVAIL' : 'REPOS';
+
+  document.getElementById('phaseDescription').textContent =
+    p.type === 'work' ? (p.description || '') : '';
+
+  document.getElementById('phaseLabel').style.color =
+    p.type === 'work' ? '#ff7777' : '#58dca6';
+
+  document.getElementById('timer').className =
+    'timer ' + p.type;
+
+  document.getElementById('timeDisplay').textContent =
+    formatTime(remaining);
+
+  // Compteur des phases de travail uniquement
+  document.getElementById('phaseNumber').textContent =
+    p.type === 'work'
+      ? `TRAVAIL ${currentWork} / ${totalWork}`
+      : `REPOS · Après travail ${currentWork} / ${totalWork}`;
+
+  // Temps total restant
+  document.getElementById('totalRemaining').textContent =
+    formatTime(totalRemainingSeconds);
+
+  // Barre de progression de la phase actuelle
+  document.getElementById('progressBar').style.width =
+    (100 * (1 - remaining / p.seconds)) + '%';
+
+  // Prochain exercice pendant le repos
+  const next = document.getElementById('nextExercise');
+
+  if (p.type === 'rest') {
+    const nextWork = intervals
+      .slice(phaseIndex + 1)
+      .find(phase => phase.type === 'work');
+
+    next.textContent = nextWork
+      ? 'À SUIVRE : ' + (nextWork.description || 'TRAVAIL')
+      : 'DERNIÈRE PHASE DE REPOS';
+  } else {
+    next.textContent = '';
+  }
+
+  // Mise en évidence de la phase actuelle
+  document.querySelectorAll(
+    '#playerSequence .workout'
+  ).forEach((el, i) => {
+    el.classList.toggle('phase-done', i < phaseIndex);
+    el.classList.toggle('phase-current', i === phaseIndex);
+  });
+}
+
+function formatDuration(seconds) {
+  seconds = Math.max(0, Math.floor(seconds));
+
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const secs = seconds % 60;
+
+  return [
+    String(hours).padStart(2, '0'),
+    String(minutes).padStart(2, '0'),
+    String(secs).padStart(2, '0')
+  ].join(':');
+}
+
+
+function beep() {
+  try {
+    audioContext ||= new (
+      window.AudioContext ||
+      window.webkitAudioContext
+    )();
+
+    if (audioContext.state === 'suspended') {
+      audioContext.resume();
+    }
+
+    const now = audioContext.currentTime;
+
+    // Deux tonalités successives
+    const frequencies = [1200, 1600];
+
+    frequencies.forEach((frequency, index) => {
+      const oscillator = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+
+      oscillator.type = 'square';
+      oscillator.frequency.value = frequency;
+
+      const start = now + index * 0.16;
+
+      gain.gain.setValueAtTime(0, start);
+      gain.gain.linearRampToValueAtTime(0.8, start + 0.015);
+      gain.gain.setValueAtTime(0.8, start + 0.10);
+      gain.gain.linearRampToValueAtTime(0, start + 0.14);
+
+      oscillator.connect(gain);
+      gain.connect(audioContext.destination);
+
+      oscillator.start(start);
+      oscillator.stop(start + 0.15);
+    });
+
+  } catch(e) {
+    console.error('Erreur audio :', e);
+  }
+}
+
+
+loadData();
+renderLibrary();
+</script>
+</body>
+</html>

@@ -1,0 +1,812 @@
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#176b55">
+<title>consoCAL - Journal alimentaire</title>
+<style>
+:root {
+  --green:#176b55; --light:#eaf5ef; --ink:#20332d;
+  --muted:#64756e; --line:#dce7e1; --bg:#f5f8f6;
+}
+* {box-sizing:border-box}
+body {
+  margin:0;background:var(--bg);color:var(--ink);
+  font:16px system-ui,-apple-system,Segoe UI,sans-serif
+}
+header {background:var(--green);color:white;padding:20px 16px}
+header h1 {margin:0;font-size:26px}
+header p {margin:5px 0 0;font-size:14px}
+main {max-width:1000px;margin:auto;padding:16px}
+.panel {
+  background:white;border:1px solid var(--line);
+  border-radius:14px;padding:16px;margin-bottom:15px
+}
+h2 {font-size:19px;margin:0 0 14px}
+h3 {font-size:16px;margin:0}
+label {display:block;font-size:13px;color:var(--muted);margin-bottom:5px}
+input,select,button {font:inherit;min-height:42px;border-radius:8px}
+input,select {
+  width:100%;padding:8px;border:1px solid #cbd8d1;
+  background:white;color:var(--ink)
+}
+button {
+  padding:9px 12px;border:0;background:var(--green);
+  color:white;font-weight:600;cursor:pointer
+}
+button.secondary {background:var(--light);color:var(--green)}
+button.danger {background:#fff0ef;color:#a33c3c}
+button.small {min-height:32px;padding:5px 8px;font-size:13px}
+.toolbar {display:flex;flex-wrap:wrap;gap:8px}
+.toolbar button {flex:1}
+.datebar {display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end}
+.metrics {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px}
+.metric {background:var(--light);border-radius:10px;padding:12px;min-width:0}
+.metric .label {font-size:12px;color:var(--muted)}
+.metric .value {font-size:clamp(20px,3vw,27px);font-weight:750;overflow-wrap:anywhere}
+.metric .unit,.note {font-size:12px;color:var(--muted)}
+.meal {border:1px solid var(--line);border-radius:11px;margin-bottom:12px;overflow:hidden}
+.mealhead {background:#f1f7f3;padding:12px;display:flex;gap:10px;justify-content:space-between;align-items:center}
+.mealtotal {font-size:12px;color:var(--muted);text-align:right}
+.mealbody {padding:12px}
+.addgrid {display:grid;grid-template-columns:minmax(0,1fr) 90px auto;gap:8px;align-items:end}
+.foodrow {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:10px 0;border-bottom:1px solid #edf1ee}
+.foodname {font-weight:650;overflow-wrap:anywhere}
+.foodsub {font-size:12px;color:var(--muted);margin-top:3px}
+.foodactions {display:flex;align-items:center;gap:5px}
+.details {margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);font-size:13px;color:var(--muted)}
+.macroline {display:flex;flex-wrap:wrap;gap:8px 15px}
+.empty {font-size:13px;color:var(--muted);padding:10px 0}
+.status {font-size:13px;min-height:20px;margin-top:9px;color:var(--green)}
+summary {cursor:pointer;font-weight:650}
+.hidden {display:none!important}
+footer {text-align:center;color:var(--muted);font-size:12px;padding:10px 8px 24px}
+@media(max-width:600px) {
+  main {padding:10px}
+  .panel {padding:12px}
+  .metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .addgrid {grid-template-columns:minmax(0,1fr) 78px}
+  .addgrid button {grid-column:1/-1;width:100%}
+  .datebar {grid-template-columns:1fr}
+  .toolbar button {flex:1 1 40%}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>consoCAL</h1>
+  <p>Journal alimentaire · Calories · Équivalent CO₂</p>
+</header>
+
+<main>
+<section class="panel">
+  <div class="datebar">
+    <div>
+      <label for="day">Journée à consulter</label>
+      <input type="date" id="day">
+    </div>
+    <button class="secondary" id="todayBtn">Aujourd'hui</button>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>Bilan de la journée</h2>
+  <div class="metrics">
+    <div class="metric">
+      <div class="label">Énergie</div>
+      <div class="value" id="totalKcal">0</div>
+      <div class="unit">kcal</div>
+    </div>
+    <div class="metric">
+      <div class="label">Empreinte carbone</div>
+      <div class="value" id="totalCo2">0</div>
+      <div class="unit">kg éq. CO₂</div>
+    </div>
+    <div class="metric">
+      <div class="label">Protéines</div>
+      <div class="value" id="totalP">0</div>
+      <div class="unit">g</div>
+    </div>
+    <div class="metric">
+      <div class="label">Glucides</div>
+      <div class="value" id="totalG">0</div>
+      <div class="unit">g</div>
+    </div>
+	<div class="metric">
+      <div class="label">Lipides</div>
+      <div class="value" id="totalL">0</div>
+      <div class="unit">g</div>
+    </div>
+	<div class="metric">
+	  <div class="label">Acides gras saturés</div>
+	  <div class="value" id="totalAGS">0</div>
+	  <div class="unit">g</div>
+	</div>
+	<div class="metric">
+      <div class="label">Fibres</div>
+      <div class="value" id="totalF">0</div>
+      <div class="unit">g</div>
+    </div>
+  </div>
+  <div class="details">
+  Target Prot 100, Glu 200, Lip 60, Fib 30 . Aliments enregistrés : <b id="totalItems">0</b>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>Mes repas</h2>
+  <p class="note">Choisis un aliment, sa quantité en grammes ou millilitres, puis ajoute-le.</p>
+  <div id="meals"></div>
+  <button class="secondary" id="toggleDetails">Afficher les détails nutritionnels</button>
+  <div class="details hidden" id="dayDetails">
+    <div class="macroline">
+      <span>Protéines : <b id="detailP">0 g</b></span>
+      <span>Glucides : <b id="detailG">0 g</b></span>
+      <span>Lipides : <b id="detailL">0 g</b></span>
+	  <span>Acides gras saturés : <b id="detailAGS">0 g</b></span>
+	  <span>Fibres : <b id="detailF">0 g</b></span>
+    </div>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>Données et sauvegarde</h2>
+  <div class="toolbar">
+    <button id="exportBtn">Exporter consoCAL.json</button>
+    <button class="secondary" id="importBtn">Importer un JSON</button>
+  </div>
+  <input type="file" id="fileInput" accept=".json,application/json" class="hidden">
+  <div id="status" class="status" role="status"></div>
+  <p class="note">Les données sont conservées dans le navigateur. L'export sauvegarde toutes les journées. L'import remplace les données locales après confirmation.</p>
+  <details>
+    <summary>À propos des estimations</summary>
+    <p class="note">Les valeurs nutritionnelles et les émissions de CO₂ sont indicatives. Elles varient selon la marque, l'origine, la production et la cuisson. Les valeurs carbone sont des ordres de grandeur, pas des mesures exactes.</p>
+  </details>
+</section>
+
+<section class="panel">
+  <h2>Base alimentaire intégrée</h2>
+  <label for="searchFood">Rechercher un aliment ou une boisson</label>
+  <input id="searchFood" type="search" placeholder="Ex. riz, pomme, lait, café...">
+  <div id="foodCatalog"></div>
+</section>
+</main>
+
+<footer>consoCAL · Application autonome · Fonctionnement hors ligne</footer>
+
+<script>
+"use strict";
+
+/* Valeurs pour 100 g ou 100 ml.
+   k = kcal, p = protéines, g = glucides,
+   l = lipides, f = fibres, co2 = grammes équivalent CO2. */
+
+const FOODS = [
+{id:"acal",n:"A Cal 1=1",u:"",k:100,p:0,g:0,l:0,ags:0,f:0,co2:0},
+
+// Fruits et légumes
+{id:"epinards_branche",n:"Epinards branche",u:"g",k:25,p:2.9,g:0.7,l:0.6,ags:0.1,f:2.4,co2:200},
+{id:"epinards_creme",n:"Epinards creme",u:"g",k:78,p:3.5,g:5.3,l:4.4,ags:2.8,f:1.7,co2:300},
+{id:"petits_pois_surg",n:"Petits pois surgelés",u:"g",k:83,p:5.5,g:11,l:0.7,ags:0.1,f:5.5,co2:200},
+{id:"pommes_de_terre",n:"Pommes de terre cuites",u:"g",k:87,p:1.9,g:20,l:0.1,ags:0.03,f:1.8,co2:15},
+{id:"lentilles",n:"Lentilles cuites",u:"g",k:116,p:9,g:20,l:0.4,ags:0.05,f:7.9,co2:9},
+{id:"pois_chiches",n:"Pois chiches cuits",u:"g",k:127,p:7.2,g:15,l:2.8,ags:0.3,f:6.6,co2:220},
+{id:"tofu",n:"Tofu",u:"g",k:151,p:17,g:1.3,l:8.5,ags:1.6,f:0,co2:600},
+{id:"mais",n:"Mais",u:"g",k:78,p:2.4,g:12,l:1.6,ags:0.2,f:2.6,co2:139},
+{id:"macedoine",n:"Macédoine",u:"g",k:36,p:2.3,g:4.8,l:0.5,ags:0.1,f:3.6,co2:113},
+{id:"haricots_verts",n:"Haricots verts cuits",u:"g",k:37,p:2.1,g:4.5,l:0.5,ags:0.1,f:3.9,co2:150},
+{id:"haricots_rouges",n:"Haricots rouges",u:"g",k:94,p:6.8,g:12,l:0.7,ags:0.1,f:6.3,co2:145},
+{id:"brocoli",n:"Brocoli cuit",u:"g",k:35,p:2.4,g:7.2,l:0.4,ags:0.1,f:3.3,co2:20},
+{id:"carotte",n:"Carotte",u:"g",k:41,p:0.9,g:9.6,l:0.2,ags:0.05,f:2.8,co2:15},
+{id:"courgette",n:"Courgette",u:"g",k:17,p:1.2,g:3.1,l:0.3,ags:0.1,f:1,co2:12},
+{id:"tomate",n:"Tomate",u:"g",k:18,p:0.9,g:3.9,l:0.2,ags:0.03,f:1.2,co2:20},
+{id:"concombre",n:"Concombre",u:"g",k:15,p:0.7,g:3.6,l:0.1,ags:0.04,f:0.5,co2:15},
+{id:"salade",n:"Salade verte",u:"g",k:15,p:1.4,g:2.9,l:0.2,ags:0.03,f:1.3,co2:15},
+{id:"pomme",n:"Pomme",u:"g",k:52,p:0.3,g:13.8,l:0.2,ags:0.03,f:2.4,co2:30},
+{id:"banane",n:"Banane",u:"g",k:89,p:1.1,g:22.8,l:0.3,ags:0.1,f:2.6,co2:80},
+{id:"coleslaw",n:"Colesalw",u:"g",k:84,p:0.7,g:6.1,l:6.8,ags:0.7,f:2.3,co2:122},
+{id:"celeriRem",n:"Celeri remoulade",u:"g",k:104,p:1,g:4.1,l:8.6,ags:1.2,f:2.4,co2:118},
+
+// Portions
+{id:"pizza_reine",n:"Pizza Reine 1p=150",u:"g",k:256,p:16,g:29,l:8,ags:3.5,f:2,co2:300},
+{id:"pizza_saumon",n:"Pizza Saumon 1p=165",u:"g",k:263,p:14,g:28,l:10.3,ags:4.5,f:1.2,co2:300},
+{id:"tarte_saumonEpin",n:"Tarte Saumon epinards 1p=320",u:"g",k:164,p:8.1,g:8.4,l:10.3,ags:4.5,f:1.2,co2:300},
+
+// Epicerie
+{id:"farine",n:"Farine de blé",u:"g",k:350,p:10,g:72,l:1.5,ags:0.2,f:3,co2:80},
+{id:"avoine",n:"Flocons d'avoine",u:"g",k:372,p:13.5,g:58.7,l:7,ags:1.2,f:10.6,co2:20},
+{id:"pates_crues",n:"Pâtes sèches",u:"g",k:357,p:12.5,g:72,l:1.5,ags:0.3,f:3,co2:160},
+{id:"semoule",n:"Semoule",u:"g",k:351,p:12,g:70,l:1.8,ags:0.3,f:3.6,co2:160},
+{id:"riz_cru",n:"Riz blanc cru",u:"g",k:360,p:7,g:80,l:0.7,ags:0.2,f:1.3,co2:350},
+{id:"amandes",n:"Amandes 10=12g",u:"g",k:621,p:24.5,g:4.8,l:53.3,ags:4.5,f:12.1,co2:400},
+{id:"huile_olive",n:"Huile d'olive",u:"g",k:888,p:0,g:0,l:100,ags:14,f:0,co2:163},
+{id:"pate_bris",n:"Pâte brisée 1=230",u:"g",k:396,p:5.7,g:43,l:22,ags:11,f:1.7,co2:359},
+{id:"pate_feuil",n:"Pâte feuilletée 1=230",u:"g",k:369,p:5.6,g:41,l:20,ags:10,f:1.5,co2:393},
+{id:"galette_sarrasin",n:"Galette de sarrasin 1=50g",u:"g",k:164,p:5.7,g:30,l:1.6,ags:0.3,f:3,co2:82},
+{id:"pringles",n:"Pringles 7=30",u:"g",k:528,p:6.2,g:54,l:31,ags:10,f:4.1,co2:122},
+{id:"gnocchiLust",n:"Gnocchis Lust",u:"g",k:190,p:5,g:35,l:2.7,ags:0.6,f:2.6,co2:150},
+{id:"madeleine_ker",n:"Madeleine Ker 1=25",u:"g",k:469,p:5.3,g:51,l:27,ags:14,f:2,co2:300},
+{id:"madeleine_choco",n:"Madeleine Choco Bikou 1=21",u:"g",k:467,p:6.3,g:53,l:25,ags:13,f:2.4,co2:300},
+{id:"trancheharrys_complet",n:"TrancheHarrys complet 1=39",u:"g",k:280,p:7.7,g:43,l:6.8,ags:1.2,f:8.1,co2:18},
+{id:"biscottes_céréales",n:"Biscottes céréales 1=9",u:"g",k:400,p:13,g:67,l:7.6,ags:1.5,f:5.2,co2:144},
+{id:"biscottes_completes",n:"Biscottes complètes 1=9",u:"g",k:375,p:16,g:61,l:5.1,ags:1,f:11,co2:144},
+{id:"galette_mais",n:"Galette mais 1=7",u:"g",k:372,p:7.6,g:82.1,l:0.9,ags:0.2,f:2.6,co2:144},
+{id:"chocolat",n:"Chocolat noir",u:"g",k:600,p:7.8,g:34,l:43,ags:26,f:10.9,co2:1900},
+{id:"sucre",n:"Sucre blanc",u:"g",k:400,p:0,g:100,l:0,ags:0,f:0,co2:100},
+{id:"confiture_fraise",n:"Confiture fraise",u:"g",k:241,p:0.4,g:59,l:0.1,ags:0.03,f:1.2,co2:200},
+{id:"miel",n:"miel",u:"g",k:320,p:0,g:80,l:0,ags:0,f:0,co2:200},
+{id:"cafe",n:"Café noir sans sucre",u:"ml",k:2,p:0.1,g:0,l:0,ags:0,f:0,co2:20},
+{id:"the",n:"Thé sans sucre",u:"ml",k:1,p:0,g:0.2,l:0,ags:0,f:0,co2:10},
+
+// Laitiers
+{id:"beurre",n:"Beurre",u:"g",k:717,p:0.9,g:0.1,l:81,ags:51.6,f:0,co2:500},
+{id:"yaourt",n:"Yaourt nature 1=125",u:"g",k:44,p:3.8,g:4.4,l:1,ags:0.7,f:0,co2:189},
+{id:"yaourt_fruits",n:"Yaourt fruits 1=125",u:"g",k:93,p:3.5,g:14,l:2.4,ags:1.5,f:0,co2:189},
+{id:"fromage_blanc",n:"Fromage blanc nature 3.2%",u:"g",k:73,p:7.2,g:3.9,l:3.2,ags:2.1,f:0,co2:209},
+{id:"mozzarella",n:"Mozzarella",u:"g",k:262,p:19,g:1.5,l:20,ags:13,f:0,co2:479},
+{id:"mascarpone",n:"Mascarpone",u:"g",k:350,p:5,g:3.2,l:35,ags:23,f:0,co2:520},
+{id:"emmental",n:"Emmental 1=20?",u:"g",k:371,p:28,g:0.5,l:27,ags:18,f:0,co2:628},
+{id:"cancoillotte",n:"Cancoillotte 1=20?",u:"g",k:153,p:15,g:1.4,l:9.7,ags:6.5,f:0,co2:566},
+{id:"reblochon",n:"Reblochon",u:"g",k:303,p:19,g:0.5,l:25,ags:16,f:0.5,co2:521},
+{id:"creme_liq",n:"Crème liquide",u:"ml",k:142,p:3,g:5.4,l:12,ags:8,f:0,co2:127},
+{id:"creme_fraiche",n:"Crème fraiche 15%",u:"ml",k:170,p:2.8,g:5.9,l:15,ags:9.5,f:0,co2:127},
+{id:"lait",n:"Lait",u:"ml",k:47,p:3.3,g:4.8,l:1.6,ags:1,f:0,co2:127},
+
+// Viande et poisson
+{id:"oeuf",n:"Œuf entier 1=55",u:"g",k:143,p:12.6,g:0.7,l:9.5,ags:3.1,f:0,co2:450},
+{id:"poulet",n:"Poulet cuit sans peau",u:"g",k:165,p:31,g:0,l:3.6,ags:1,f:0,co2:600},
+{id:"boeuf",n:"Bœuf cuit",u:"g",k:250,p:26,g:0,l:15,ags:6,f:0,co2:2700},
+{id:"porc",n:"Porc cuit",u:"g",k:242,p:27,g:0,l:14,ags:5,f:0,co2:700},
+{id:"dinde",n:"Dinde cuite",u:"g",k:150,p:29,g:0,l:3,ags:0.8,f:0,co2:500},
+{id:"thon",n:"Thon au naturel égoutté",u:"g",k:116,p:26,g:0,l:1,ags:0.2,f:0,co2:500},
+{id:"jambon_cuit",n:"Jambon cuit 1=40",u:"g",k:110,p:21,g:1,l:2.5,ags:0.9,f:3,co2:500},
+{id:"lardons",n:"Lardons",u:"g",k:300,p:15,g:1,l:27,ags:10,f:0,co2:900},
+{id:"cabillaud",n:"Cabillaud cuit",u:"g",k:105,p:23,g:0,l:0.9,ags:0.2,f:0,co2:400},
+{id:"truite_fumee",n:"Truite fumée",u:"g",k:170,p:22,g:0.5,l:8.7,ags:1.8,f:0,co2:620},
+
+// Alcool
+{id:"vin_blanc",n:"Vin blanc",u:"ml",k:82,p:0.1,g:0.6,l:0,ags:0,f:0,co2:250},
+{id:"vin_rouge",n:"Vin rouge",u:"ml",k:85,p:0.1,g:0.6,l:0,ags:0,f:0,co2:250},
+{id:"biere",n:"Bière",u:"ml",k:47,p:0.5,g:3.7,l:0.5,ags:0.1,f:0,co2:100}
+];
+
+
+const MEALS = [
+  {id:"petit_dej",name:"Petit déjeuner",icon:"☀️"},
+  {id:"dej",name:"Déjeuner",icon:"🥗"},
+  {id:"diner",name:"Dîner",icon:"🌙"},
+  {id:"encas",name:"En-cas",icon:"🍎"}
+];
+
+const STORAGE_KEY = "consoCAL_data_v1";
+const $ = id => document.getElementById(id);
+let entries = [];
+let showMacros = false;
+
+function localDate() {
+  const d = new Date();
+  return d.getFullYear()+"-"+
+    String(d.getMonth()+1).padStart(2,"0")+"-"+
+    String(d.getDate()).padStart(2,"0");
+}
+
+function uid() {
+  return Date.now().toString(36)+"-"+
+    Math.random().toString(36).slice(2,9);
+}
+
+function fmt(v,digits=1) {
+  return Number(v||0).toLocaleString("fr-FR",{
+    maximumFractionDigits:digits
+  });
+}
+
+function foodById(id) {
+  return FOODS.find(f=>f.id===id);
+}
+
+function calc(entry) {
+  const f=foodById(entry.foodId);
+  if(!f) return {k:0,p:0,g:0,l:0,ags:0,f:0,co2:0};
+  const m=Number(entry.qty)/100;
+  return {
+    k:f.k*m,
+    p:f.p*m,
+    g:f.g*m,
+    l:f.l*m,
+	ags:f.ags*m,
+	f:f.f*m,
+    co2:f.co2*m
+  };
+}
+
+function total(list) {
+  return list.reduce((a,e)=>{
+    const c=calc(e);
+    for(const k of ["k","p","g","l","ags","f","co2"]) a[k]+=c[k];
+    return a;
+  },{k:0,p:0,g:0,l:0,ags:0,f:0,co2:0});
+}
+
+function setStatus(message,error=false) {
+  $("status").textContent=message;
+  $("status").style.color=error?"#a33c3c":"#176b55";
+}
+
+function save() {
+  try {
+    localStorage.setItem(STORAGE_KEY,JSON.stringify(entries));
+    return true;
+  } catch(e) {
+    setStatus("Enregistrement impossible. Exporte tes données.",true);
+    return false;
+  }
+}
+
+function load() {
+  try {
+    const raw=localStorage.getItem(STORAGE_KEY);
+    if(raw) entries=validateEntries(JSON.parse(raw));
+  } catch(e) {
+    entries=[];
+    setStatus("Données locales illisibles : "+e.message,true);
+  }
+}
+
+function validateEntries(data) {
+  if(!Array.isArray(data)) throw Error("Liste de repas invalide.");
+
+  return data.map(e=>{
+    if(!e || typeof e!=="object") throw Error("Entrée invalide.");
+    if(typeof e.date!=="string" ||
+       !/^\d{4}-\d{2}-\d{2}$/.test(e.date))
+      throw Error("Date invalide.");
+
+    if(!MEALS.some(m=>m.id===e.meal))
+      throw Error("Moment de repas inconnu.");
+
+    if(!foodById(e.foodId))
+      throw Error("Aliment inconnu : "+String(e.foodId));
+
+    const qty=Number(e.qty);
+    if(!Number.isFinite(qty)||qty<=0||qty>1000000)
+      throw Error("Quantité invalide.");
+
+    return {
+      id:String(e.id||uid()),
+      date:e.date,
+      meal:e.meal,
+      foodId:e.foodId,
+      qty:qty
+    };
+  });
+}
+
+function dayEntries() {
+  return entries.filter(e=>e.date===$("day").value);
+}
+
+/* EXPORT JSON */
+function downloadBlob(blob,filename) {
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url;
+  a.download=filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+
+async function exportData() {
+  const payload={
+    app:"consoCAL",
+    version:1,
+    exportedAt:new Date().toISOString(),
+    units:{
+      energy:"kcal",
+      co2:"gCO2e",
+      macros:"g"
+    },
+    entries:entries
+  };
+
+  const blob=new Blob(
+    [JSON.stringify(payload,null,2)],
+    {type:"application/json"}
+  );
+
+  const filename="consoCAL.json";
+
+  /* Certains navigateurs permettent de choisir le dossier.
+     Sinon, le fichier est téléchargé normalement. */
+  if(window.showSaveFilePicker) {
+    try {
+      const handle=await window.showSaveFilePicker({
+        suggestedName:filename,
+        types:[{
+          description:"Fichier JSON",
+          accept:{"application/json":[".json"]}
+        }]
+      });
+      const writable=await handle.createWritable();
+      await writable.write(blob);
+      await writable.close();
+      setStatus("Export terminé : "+filename);
+      return;
+    } catch(e) {
+      if(e.name==="AbortError") return;
+      setStatus("Téléchargement classique utilisé.");
+    }
+  }
+
+  downloadBlob(blob,filename);
+  setStatus("Export lancé. Vérifie les téléchargements.");
+}
+
+/* IMPORT JSON : remplacement intégral après confirmation */
+function importData(file) {
+  if(!file) return;
+
+  const reader=new FileReader();
+
+  reader.onload=()=>{
+    try {
+      const obj=JSON.parse(reader.result);
+      const data=Array.isArray(obj)?obj:obj.entries;
+
+      if(!Array.isArray(data))
+        throw Error("Format JSON non reconnu.");
+
+      const validated=validateEntries(data);
+
+      if(!confirm(
+        "ATTENTION : toutes les données locales seront remplacées.\n\n"+
+        "Données actuelles : "+entries.length+" entrée(s).\n"+
+        "Données importées : "+validated.length+" entrée(s).\n\n"+
+        "Continuer ?"
+      )) return;
+
+      const previous=entries;
+      entries=validated;
+
+      if(!save()) {
+        entries=previous;
+        return;
+      }
+
+      render();
+      setStatus("Import réussi : "+entries.length+" entrée(s).");
+
+    } catch(e) {
+      setStatus("Import refusé : "+e.message,true);
+    } finally {
+      $("fileInput").value="";
+    }
+  };
+
+  reader.onerror=()=>{
+    setStatus("Impossible de lire le fichier.",true);
+    $("fileInput").value="";
+  };
+
+  reader.readAsText(file);
+}
+
+/* AFFICHAGE DE L'APPLICATION */
+function render() {
+  const todays=dayEntries();
+  const t=total(todays);
+
+  $("totalKcal").textContent=fmt(t.k,0);
+  $("totalCo2").textContent=fmt(t.co2/1000,3);
+  $("totalP").textContent=fmt(t.p);
+  $("totalG").textContent=fmt(t.g);
+  $("totalL").textContent=fmt(t.l);
+  $("totalAGS").textContent=fmt(t.ags);
+  $("totalF").textContent=fmt(t.f);
+  $("totalItems").textContent=todays.length;
+
+  $("detailP").textContent=fmt(t.p)+" g";
+  $("detailG").textContent=fmt(t.g)+" g";
+  $("detailL").textContent=fmt(t.l)+" g";
+  $("detailAGS").textContent=fmt(t.ags)+" g";
+  $("detailF").textContent=fmt(t.f)+" g";
+
+  $("dayDetails").classList.toggle("hidden",!showMacros);
+  $("toggleDetails").textContent=showMacros
+    ?"Masquer les détails nutritionnels"
+    :"Afficher les détails nutritionnels";
+
+  const container=$("meals");
+  container.innerHTML="";
+
+  for(const meal of MEALS) {
+    const list=todays.filter(e=>e.meal===meal.id);
+    const mt=total(list);
+
+    const section=document.createElement("section");
+    section.className="meal";
+
+    const head=document.createElement("div");
+    head.className="mealhead";
+
+    const title=document.createElement("h3");
+    title.textContent=meal.icon+" "+meal.name;
+
+    const sum=document.createElement("div");
+    sum.className="mealtotal";
+    sum.textContent=fmt(mt.k,0)+" kcal · "+
+      fmt(mt.p,0)+" g Prot . "+
+	  fmt(mt.g,0)+" g Glu . "+
+	  fmt(mt.l,0)+" g Lip . "+
+	  fmt(mt.ags,1)+" g AGS . "+
+	  fmt(mt.f,0)+" g Fib . "+
+	  fmt(mt.co2/1000,3)+" kg éq. CO₂";
+
+    head.append(title,sum);
+    section.append(head);
+
+    const body=document.createElement("div");
+    body.className="mealbody";
+
+    /* Formulaire d'ajout */
+    const grid=document.createElement("div");
+    grid.className="addgrid";
+
+    const foodWrap=document.createElement("div");
+    const foodLabel=document.createElement("label");
+    foodLabel.textContent="Aliment ou boisson";
+
+    const select=document.createElement("select");
+    select.setAttribute("aria-label","Aliment");
+
+    const sorted=[...FOODS].sort(
+      (a,b)=>a.n.localeCompare(b.n,"fr")
+    );
+
+    for(const f of sorted) {
+      const opt=document.createElement("option");
+      opt.value=f.id;
+      opt.textContent=f.n+" ("+f.u+")";
+      select.append(opt);
+    }
+
+    foodWrap.append(foodLabel,select);
+
+    const qtyWrap=document.createElement("div");
+    const qtyLabel=document.createElement("label");
+    qtyLabel.textContent="Quantité (g/ml/u)";
+
+    const qty=document.createElement("input");
+    qty.type="number";
+    qty.min="0.1";
+    qty.max="1000000";
+    qty.step="any";
+    qty.value="100";
+    qty.setAttribute("aria-label","Quantité");
+
+    qtyWrap.append(qtyLabel,qty);
+
+    const add=document.createElement("button");
+    add.textContent="+ Ajouter";
+
+    add.addEventListener("click",()=>{
+      const q=Number(qty.value);
+
+      if(!Number.isFinite(q)||q<=0||q>1000000) {
+        setStatus("Saisis une quantité valide.",true);
+        return;
+      }
+
+      entries.push({
+        id:uid(),
+        date:$("day").value,
+        meal:meal.id,
+        foodId:select.value,
+        qty:q
+      });
+
+      if(save()) {
+        render();
+        setStatus("Aliment ajouté.");
+      }
+    });
+
+    grid.append(foodWrap,qtyWrap,add);
+    body.append(grid);
+
+    if(!list.length) {
+      const empty=document.createElement("div");
+      empty.className="empty";
+      empty.textContent="Aucun aliment pour ce repas.";
+      body.append(empty);
+    }
+
+    /* Liste des aliments du repas */
+    for(const e of list) {
+      const f=foodById(e.foodId);
+      const c=calc(e);
+
+      const row=document.createElement("div");
+      row.className="foodrow";
+
+      const info=document.createElement("div");
+
+      const name=document.createElement("div");
+      name.className="foodname";
+      name.textContent=f.n+" — "+fmt(e.qty)+" "+f.u;
+
+      const sub=document.createElement("div");
+      sub.className="foodsub";
+      sub.textContent=fmt(c.k,0)+" kcal · "+
+		  fmt(c.p,0)+" g Prot . "+
+		  fmt(c.g,0)+" g Glu . "+
+		  fmt(c.l,0)+" g Lip . "+
+		  fmt(c.ags,1)+" g AGS . "+
+		  fmt(c.f,0)+" g Fib . "+
+		  fmt(c.co2/1000,3)+" kg éq. CO₂";
+
+      info.append(name,sub);
+
+      if(showMacros) {
+        const macros=document.createElement("div");
+        macros.className="foodsub";
+        macros.textContent=
+          "Protéines "+fmt(c.p)+" g · "+
+          "Glucides "+fmt(c.g)+" g · "+
+		  "Lipides "+fmt(c.l)+" g · "+
+		  "AGS "+fmt(c.ags)+" g · "+
+          "Fibres "+fmt(c.f)+" g";
+        info.append(macros);
+      }
+
+      const actions=document.createElement("div");
+      actions.className="foodactions";
+
+      const edit=document.createElement("button");
+      edit.className="secondary small";
+      edit.textContent="Modifier";
+
+      edit.addEventListener("click",()=>{
+        const value=prompt(
+          "Nouvelle quantité en "+f.u+":",
+          String(e.qty)
+        );
+
+        if(value===null) return;
+
+        const q=Number(value);
+
+        if(!Number.isFinite(q)||q<=0||q>1000000) {
+          setStatus("Quantité invalide.",true);
+          return;
+        }
+
+        const previous=e.qty;
+        e.qty=q;
+
+        if(save()) {
+          render();
+          setStatus("Quantité modifiée.");
+        } else {
+          e.qty=previous;
+        }
+      });
+
+      const del=document.createElement("button");
+      del.className="danger small";
+      del.textContent="×";
+      del.setAttribute("aria-label","Supprimer "+f.n);
+
+      del.addEventListener("click",()=>{
+        if(!confirm("Supprimer "+f.n+" de ce repas ?"))
+          return;
+
+        const previous=entries;
+        entries=entries.filter(x=>x.id!==e.id);
+
+        if(save()) {
+          render();
+          setStatus("Aliment supprimé.");
+        } else {
+          entries=previous;
+        }
+      });
+
+      actions.append(edit,del);
+      row.append(info,actions);
+      body.append(row);
+    }
+
+    section.append(body);
+    container.append(section);
+  }
+}
+
+/* RECHERCHE DANS LA BASE ALIMENTAIRE */
+function renderCatalog() {
+  const query=$("searchFood").value
+    .trim().toLocaleLowerCase("fr");
+
+  const foods=FOODS.filter(f=>
+    f.n.toLocaleLowerCase("fr").includes(query)
+  );
+
+  const container=$("foodCatalog");
+  container.innerHTML="";
+
+  for(const f of foods.slice(0,30)) {
+    const row=document.createElement("div");
+    row.className="foodrow";
+
+    const info=document.createElement("div");
+
+    const name=document.createElement("div");
+    name.className="foodname";
+    name.textContent=f.n;
+
+    const sub=document.createElement("div");
+    sub.className="foodsub";
+    sub.textContent="Pour 100 "+f.u+" : "+f.k+" kcal · "+
+		"Protéines "+f.p+" g · "+
+		"Glucides "+f.g+" g · "+
+		"Lipides "+f.l+" g . "+
+		"AGS "+f.ags+" g . "+
+		"Fibres "+f.f+" g";
+
+    info.append(name,sub);
+
+    const carbon=document.createElement("div");
+    carbon.className="foodsub";
+    carbon.textContent=fmt(f.co2/1000,3)+
+      " kg CO₂e / 100 "+f.u;
+
+    row.append(info,carbon);
+    container.append(row);
+  }
+
+  if(!foods.length) {
+    container.textContent="Aucun aliment trouvé.";
+  } else if(foods.length>30) {
+    const note=document.createElement("p");
+    note.className="note";
+    note.textContent="30 résultats maximum. Précise ta recherche.";
+    container.append(note);
+  }
+}
+
+/* INITIALISATION ET BOUTONS */
+$("day").value=localDate();
+
+$("day").addEventListener("change",render);
+
+$("todayBtn").addEventListener("click",()=>{
+  $("day").value=localDate();
+  render();
+});
+
+$("toggleDetails").addEventListener("click",()=>{
+  showMacros=!showMacros;
+  render();
+});
+
+$("exportBtn").addEventListener("click",exportData);
+
+$("importBtn").addEventListener("click",()=>{
+  $("fileInput").click();
+});
+
+$("fileInput").addEventListener("change",e=>{
+  importData(e.target.files[0]);
+});
+
+$("searchFood").addEventListener("input",renderCatalog);
+
+/* Démarrage */
+load();
+render();
+renderCatalog();
+</script>
+</body>
+</html>

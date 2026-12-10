@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Partition Trompette Si♭ - Hors Ligne</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 880px; margin: 25px auto; padding: 0 20px; background: #f4f4f9; color: #222; }
+    h1 { font-size: 1.4rem; margin-bottom: 14px; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; background: white; padding: 12px; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+    button { background: #2563eb; color: white; border: none; padding: 8px 14px; border-radius: 6px; font-size: 14px; cursor: pointer; font-weight: 600; }
+    button:hover { background: #1d4ed8; }
+    button.stop { background: #dc2626; }
+    button.secondary { background: #4b5563; }
+    button.secondary:hover { background: #374151; }
+    .toggle-group { display: flex; align-items: center; gap: 6px; font-size: 14px; background: #eef2ff; padding: 6px 10px; border-radius: 6px; border: 1px solid #c7d2fe; }
+    select, input[type="number"] { padding: 4px 6px; border-radius: 4px; border: 1px solid #ccc; font-size: 14px; }
+    textarea { width: 100%; height: 90px; font-family: monospace; font-size: 15px; padding: 12px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; }
+    #score { background: white; padding: 20px; margin-top: 15px; border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); overflow-x: auto; }
+    .hint { font-size: 0.85rem; color: #555; margin-top: 6px; line-height: 1.5; }
+  </style>
+</head>
+<body>
+
+  <h1>Studio Trompette Si♭ (100% Hors-Ligne)</h1>
+
+  <div class="toolbar">
+    <button onclick="playScore()">▶ Écouter</button>
+    <button class="stop" onclick="stopScore()">■ Stop</button>
+    <label style="font-size:14px;">Tempo : <input type="number" id="tempo" value="84" min="40" max="200" style="width:55px;"> BPM</label>
+
+    <label class="toggle-group" style="cursor:pointer;">
+      <input type="checkbox" id="showFingering" checked onchange="drawScore()">
+      Afficher les doigtés
+    </label>
+
+    <div class="toggle-group">
+      <span>Saisie :</span>
+      <select id="inputMode" onchange="drawScore()">
+        <option value="Bb" selected>Déjà en Si♭ (B♭)</option>
+        <option value="C">En Ut (C) → Transposer en Si♭</option>
+      </select>
+    </div>
+
+    <button class="secondary" onclick="exportScore()">⬇ Exporter</button>
+    <button class="secondary" onclick="document.getElementById('fileInput').click()">⬆ Importer</button>
+    <input type="file" id="fileInput" accept=".txt" style="display:none" onchange="importScore(event)">
+  </div>
+
+  <textarea id="notes" oninput="drawScore()">E8 F#8 G8 A8 B4 R4 | B8 B8 A8 G8 F#4 E4 | E8 F#8 G8 A8 B4 R4 | B8 A8 G8 F#8 E2</textarea>
+  <div class="hint">
+    <b>Notes :</b> Note + Durée (8=croche, 4=noire, 2=blanche, 1=ronde). Notes aiguës avec <b>5</b> (ex: C54, D52).<br>
+    <b>Silences :</b> <code>R8</code> (demi-soupir), <code>R4</code> (soupir), <code>R2</code> (demi-pause), <code>R1</code> (pause). Barre de mesure : <code>|</code>
+  </div>
+
+  <div id="score"></div>
+  <script>
+    const NOTE_DB = {
+      'C':  { midi: 60, y: 10, freq: 261.63, ledger: true,  fingering: '0' },
+      'C#': { midi: 61, y: 10, freq: 277.18, ledger: true,  sharp: true, fingering: '1-2-3' },
+      'Db': { midi: 61, y: 9,  freq: 277.18, flat: true,    fingering: '1-2-3' },
+      'D':  { midi: 62, y: 9,  freq: 293.66, fingering: '1-3' },
+      'D#': { midi: 63, y: 9,  freq: 311.13, sharp: true,   fingering: '2-3' },
+      'Eb': { midi: 63, y: 8,  freq: 311.13, flat: true,    fingering: '2-3' },
+      'E':  { midi: 64, y: 8,  freq: 329.63, fingering: '1-2' },
+      'F':  { midi: 65, y: 7,  freq: 349.23, fingering: '1' },
+      'F#': { midi: 66, y: 7,  freq: 369.99, sharp: true,   fingering: '2' },
+      'Gb': { midi: 66, y: 6,  freq: 369.99, flat: true,    fingering: '2' },
+      'G':  { midi: 67, y: 6,  freq: 392.00, fingering: '0' },
+      'G#': { midi: 68, y: 6,  freq: 415.30, sharp: true,   fingering: '2-3' },
+      'Ab': { midi: 68, y: 5,  freq: 415.30, flat: true,    fingering: '2-3' },
+      'A':  { midi: 69, y: 5,  freq: 440.00, fingering: '1-2' },
+      'A#': { midi: 70, y: 5,  freq: 466.16, sharp: true,   fingering: '1' },
+      'Bb': { midi: 70, y: 4,  freq: 466.16, flat: true,    fingering: '1' },
+      'B':  { midi: 71, y: 4,  freq: 493.88, fingering: '2' },
+      'C5': { midi: 72, y: 3,  freq: 523.25, fingering: '0' },
+      'C#5':{ midi: 73, y: 3,  freq: 554.37, sharp: true,   fingering: '1-2' },
+      'D5': { midi: 74, y: 2,  freq: 587.33, fingering: '1' },
+      'Eb5':{ midi: 75, y: 1,  freq: 622.25, flat: true,    fingering: '2' },
+      'E5': { midi: 76, y: 1,  freq: 659.25, fingering: '0' },
+      'F5': { midi: 77, y: 0,  freq: 698.46, fingering: '1' },
+      'G5': { midi: 79, y: -1, freq: 783.99, fingering: '0' }
+    };
+
+    const MIDI_TO_NOTE = {
+      60: 'C', 61: 'C#', 62: 'D', 63: 'Eb', 64: 'E', 65: 'F', 66: 'F#',
+      67: 'G', 68: 'Ab', 69: 'A', 70: 'Bb', 71: 'B', 72: 'C5', 73: 'C#5',
+      74: 'D5', 75: 'Eb5', 76: 'E5', 77: 'F5', 78: 'F#5', 79: 'G5'
+    };
+
+    function parseInput() {
+      const raw = document.getElementById('notes').value.trim();
+      const mode = document.getElementById('inputMode').value;
+
+      return raw.split(/\s+/).map(token => {
+        if (token === '|') return { type: 'bar' };
+        
+        // Détection d'un silence (R8, R4, R2, R1)
+        const restMatch = token.match(/^R(8|4|2|1)$/i);
+        if (restMatch) {
+          return { type: 'rest', dur: parseInt(restMatch[1], 10) };
+        }
+
+        // Détection d'une note
+        const match = token.match(/^([A-G][#b]?5?)(8|4|2|1)$/);
+        if (!match) return null;
+
+        let pitch = match[1];
+        const dur = parseInt(match[2], 10);
+        if (!NOTE_DB[pitch]) return null;
+
+        if (mode === 'C') {
+          const transposedMidi = NOTE_DB[pitch].midi + 2;
+          pitch = MIDI_TO_NOTE[transposedMidi] || pitch;
+        }
+
+        return { type: 'note', pitch, dur, ...NOTE_DB[pitch] };
+      }).filter(Boolean);
+    }
+
+    function drawScore() {
+      const items = parseInput();
+      const showFingering = document.getElementById('showFingering').checked;
+      const mode = document.getElementById('inputMode').value;
+
+      const lineSpacing = 12;
+      const topMargin = 45;
+      const startX = 85;
+      const stepX = 46;
+      const width = Math.max(750, startX + items.length * stepX + 40);
+      const height = showFingering ? 185 : 160;
+
+      let svg = '<svg width="' + width + '" height="' + height + '" xmlns="http://w3.org">';
+      
+      const subtitle = mode === 'C' ? 'Partition transposée en Si♭ (depuis saisie en Ut)' : 'Partition en Si♭ (Trompette)';
+      svg += '<text x="15" y="22" font-size="15" font-weight="bold" fill="#111">' + subtitle + '</text>';
+
+      for (let i = 0; i < 5; i++) {
+        const y = topMargin + i * lineSpacing;
+        svg += '<line x1="15" y1="' + y + '" x2="' + (width - 15) + '" y2="' + y + '" stroke="#444" stroke-width="1.2"/>';
+      }
+
+      svg += '<text x="18" y="' + (topMargin + 38) + '" font-size="48" font-family="serif">𝄞</text>';
+      svg += '<text x="58" y="' + (topMargin + 20) + '" font-size="18" font-weight="bold">4</text>';
+      svg += '<text x="58" y="' + (topMargin + 42) + '" font-size="18" font-weight="bold">4</text>';
+
+      let x = startX;
+      items.forEach(item => {
+        if (item.type === 'bar') {
+          svg += '<line x1="' + x + '" y1="' + topMargin + '" x2="' + x + '" y2="' + (topMargin + 4 * lineSpacing) + '" stroke="#222" stroke-width="1.5"/>';
+          x += 25;
+          return;
+        }
+
+        // Dessin des silences
+        if (item.type === 'rest') {
+          if (item.dur === 1) {
+            // Pause : rectangle suspendu sous la 4e ligne
+            svg += '<rect x="' + (x - 6) + '" y="' + (topMargin + lineSpacing) + '" width="12" height="5" fill="#111"/>';
+          } else if (item.dur === 2) {
+            // Demi-pause : rectangle posé sur la 3e ligne
+            svg += '<rect x="' + (x - 6) + '" y="' + (topMargin + 2 * lineSpacing - 5) + '" width="12" height="5" fill="#111"/>';
+          } else if (item.dur === 4) {
+            // Soupir : symbole musical 𝄽
+            svg += '<text x="' + (x - 6) + '" y="' + (topMargin + 34) + '" font-size="30" font-family="serif">𝄽</text>';
+          } else if (item.dur === 8) {
+            // Demi-soupir : symbole musical 𝄾
+            svg += '<text x="' + (x - 6) + '" y="' + (topMargin + 32) + '" font-size="28" font-family="serif">𝄾</text>';
+          }
+          x += stepX;
+          return;
+        }
+
+        const cy = topMargin + item.y * (lineSpacing / 2);
+        const isHollow = item.dur <= 2;
+
+        if (item.ledger) {
+          svg += '<line x1="' + (x - 11) + '" y1="' + cy + '" x2="' + (x + 11) + '" y2="' + cy + '" stroke="#444" stroke-width="1.2"/>';
+        }
+        if (item.sharp) {
+          svg += '<text x="' + (x - 17) + '" y="' + (cy + 5) + '" font-size="15" font-weight="bold">♯</text>';
+        }
+        if (item.flat) {
+          svg += '<text x="' + (x - 17) + '" y="' + (cy + 5) + '" font-size="15" font-weight="bold">♭</text>';
+        }
+
+        svg += '<ellipse cx="' + x + '" cy="' + cy + '" rx="6.5" ry="4.8" transform="rotate(-15 ' + x + ' ' + cy + ')" fill="' + (isHollow ? 'white' : '#111') + '" stroke="#111" stroke-width="1.8"/>';
+
+        if (item.dur > 1) {
+          if (item.y > 4) {
+            svg += '<line x1="' + (x + 6) + '" y1="' + cy + '" x2="' + (x + 6) + '" y2="' + (cy - 32) + '" stroke="#111" stroke-width="1.5"/>';
+            if (item.dur === 8) {
+              svg += '<path d="M ' + (x + 6) + ' ' + (cy - 32) + ' Q ' + (x + 14) + ' ' + (cy - 24) + ' ' + (x + 12) + ' ' + (cy - 14) + '" fill="none" stroke="#111" stroke-width="1.8"/>';
+            }
+          } else {
+            svg += '<line x1="' + (x - 6) + '" y1="' + cy + '" x2="' + (x - 6) + '" y2="' + (cy + 32) + '" stroke="#111" stroke-width="1.5"/>';
+            if (item.dur === 8) {
+              svg += '<path d="M ' + (x - 6) + ' ' + (cy + 32) + ' Q ' + (x + 2) + ' ' + (cy + 24) + ' ' + x + ' ' + (cy + 14) + '" fill="none" stroke="#111" stroke-width="1.8"/>';
+            }
+          }
+        }
+
+        const cleanName = item.pitch.replace('5', '');
+        svg += '<text x="' + (x - 7) + '" y="' + (topMargin + 72) + '" font-size="12" font-weight="bold" fill="#333">' + cleanName + '</text>';
+
+        if (showFingering) {
+          svg += '<text x="' + (x - 10) + '" y="' + (topMargin + 92) + '" font-size="11" font-family="monospace" fill="#2563eb" font-weight="bold">' + item.fingering + '</text>';
+        }
+
+        x += stepX;
+      });
+
+      svg += '<line x1="' + x + '" y1="' + topMargin + '" x2="' + x + '" y2="' + (topMargin + 4 * lineSpacing) + '" stroke="#111" stroke-width="1.5"/>';
+      svg += '<line x1="' + (x + 5) + '" y1="' + topMargin + '" x2="' + (x + 5) + '" y2="' + (topMargin + 4 * lineSpacing) + '" stroke="#111" stroke-width="3.5"/>';
+      svg += '<' + '/svg>';
+
+      document.getElementById('score').innerHTML = svg;
+    }
+    function exportScore() {
+      const content = document.getElementById('notes').value;
+      const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = 'partition_trompette.txt';
+      link.click();
+    }
+
+    function importScore(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        document.getElementById('notes').value = e.target.result;
+        drawScore();
+      };
+      reader.readAsText(file);
+    }
+
+    let audioCtx = null;
+    let stopFlag = false;
+
+    function stopScore() {
+      stopFlag = true;
+      if (audioCtx) {
+        audioCtx.close();
+        audioCtx = null;
+      }
+    }
+
+    function playScore() {
+      stopScore();
+      stopFlag = false;
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const bpm = parseInt(document.getElementById('tempo').value, 10) || 84;
+      const quarterSec = 60 / bpm;
+      const items = parseInput().filter(i => i.type === 'note' || i.type === 'rest');
+
+      let time = audioCtx.currentTime + 0.05;
+
+      for (const item of items) {
+        if (stopFlag) break;
+        const durationSec = quarterSec * (4 / item.dur);
+
+        if (item.type === 'note') {
+          const soundingFreq = item.freq * Math.pow(2, -2 / 12);
+
+          const osc = audioCtx.createOscillator();
+          const filter = audioCtx.createBiquadFilter();
+          const gain = audioCtx.createGain();
+
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(soundingFreq, time);
+
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(1400, time);
+
+          gain.gain.setValueAtTime(0.001, time);
+          gain.gain.linearRampToValueAtTime(0.18, time + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, time + durationSec * 0.92);
+
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(audioCtx.destination);
+
+          osc.start(time);
+          osc.stop(time + durationSec * 0.95);
+        }
+
+        // On avance le curseur temporel, que ce soit une note ou un silence
+        time += durationSec;
+      }
+    }
+
+    drawScore();
+  </script>
+</body>
+</html>
